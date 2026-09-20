@@ -115,6 +115,20 @@ contextBridge.exposeInMainWorld("gameStore", {
     ipcRenderer.on("mister-core-install-progress", wrapped);
     return () => ipcRenderer.removeListener("mister-core-install-progress", wrapped);
   },
+  getMisterScriptCatalog: (force?: boolean) => ipcRenderer.invoke("mister-scripts-catalog-get", force),
+  getMisterScriptsDeviceState: () => ipcRenderer.invoke("mister-scripts-device-state"),
+  installMisterScript: (entryId: string) => ipcRenderer.invoke("mister-script-install", entryId),
+  removeMisterScript: (entryId: string) => ipcRenderer.invoke("mister-script-remove", entryId),
+  onMisterScriptProgress: (listener: (progress: unknown) => void) => {
+    const wrapped = (_event: Electron.IpcRendererEvent, progress: unknown) => listener(progress);
+    ipcRenderer.on("mister-script-progress", wrapped);
+    return () => ipcRenderer.removeListener("mister-script-progress", wrapped);
+  },
+  onMisterScriptsScanProgress: (listener: (progress: { message: string }) => void) => {
+    const wrapped = (_event: Electron.IpcRendererEvent, progress: { message: string }) => listener(progress);
+    ipcRenderer.on("mister-scripts-scan-progress", wrapped);
+    return () => ipcRenderer.removeListener("mister-scripts-scan-progress", wrapped);
+  },
   discoverFpga: () => ipcRenderer.invoke("fpga-discover"),
   /** Progress while the app re-finds a device whose address changed. */
   onFpgaLocating: (listener: (state: { stage: string }) => void) => {

@@ -196,15 +196,20 @@ const arcadeName = (mras: { title: string }[], fallbackPrefix: string) => {
   return mras.length > MULTI_GAME_BOARD_THRESHOLD ? `${flagship} + ${mras.length - 1} more` : flagship;
 };
 
-const extractDbJson = (zipBuffer: Buffer, entryName: string): Promise<Buffer> =>
+/**
+ * Reads one entry out of a downloader database archive. Databases outside the
+ * main distribution do not agree on the inner filename (`db.json`,
+ * `scripts.json`, ...), so omitting `entryName` takes the archive's first entry.
+ */
+export const extractDbJson = (zipBuffer: Buffer, entryName?: string): Promise<Buffer> =>
   new Promise((resolve, reject) => {
     yauzl.fromBuffer(zipBuffer, { lazyEntries: true }, (error, zip) => {
       if (error || !zip) return reject(error ?? new Error("Could not open the MiSTer core database archive."));
       let found = false;
       zip.on("error", reject);
-      zip.on("end", () => { if (!found) reject(new Error(`${entryName} was not present in the downloaded archive.`)); });
+      zip.on("end", () => { if (!found) reject(new Error(`${entryName ?? "A database file"} was not present in the downloaded archive.`)); });
       zip.on("entry", (entry) => {
-        if (entry.fileName !== entryName) return zip.readEntry();
+        if (entryName ? entry.fileName !== entryName : entry.fileName.endsWith("/")) return zip.readEntry();
         found = true;
         zip.openReadStream(entry, (streamError, stream) => {
           if (streamError || !stream) return reject(streamError ?? new Error(`Could not read ${entryName}.`));

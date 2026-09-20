@@ -19,6 +19,7 @@ import {
   PanelLeftOpen,
   RefreshCw,
   RotateCcw,
+  ScrollText,
   Search,
   ShoppingCart,
   Settings,
@@ -46,6 +47,7 @@ import { ArtPicker } from "./ArtPicker";
 import { MediaGallery } from "./MediaGallery";
 import { restartMediaAudit } from "./mediaLibrary";
 import { MiSTerCoreCabinet } from "./MiSTerCoreCabinet";
+import { MiSTerScripts } from "./MiSTerScripts";
 import { ManagedSteamSection } from "./ManagedSteamSection";
 import { PortsSection } from "./PortsSection";
 
@@ -90,6 +92,7 @@ function Catalog() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("gamestore:sidebar-collapsed") === "true");
   const [deviceManager, setDeviceManager] = useState(false);
   const [coreCabinet, setCoreCabinet] = useState(false);
+  const [scriptsOpen, setScriptsOpen] = useState(false);
   const [platformDirectory, setPlatformDirectory] = useState(false);
   const [portsOpen, setPortsOpen] = useState(false);
   const [managedOpen, setManagedOpen] = useState(false);
@@ -221,7 +224,7 @@ function Catalog() {
     setTranslation(false);
     setFavoriteOnly(false);
     setDeviceManager(false);
-    setCoreCabinet(false);
+    setCoreCabinet(false); setScriptsOpen(false);
     setPlatformDirectory(false);
     setPortsOpen(false);
     setManagedOpen(false);
@@ -261,11 +264,11 @@ function Catalog() {
           })}>{sidebarCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</button>
         </div>
         <nav>
-          <button className={!favoriteOnly && !deviceManager && !coreCabinet && !platformDirectory && !portsOpen && !managedOpen ? "active" : ""} onClick={reset} title="Discover">
+          <button className={!favoriteOnly && !deviceManager && !coreCabinet && !scriptsOpen && !platformDirectory && !portsOpen && !managedOpen ? "active" : ""} onClick={reset} title="Discover">
             <Compass />
             <span>Discover</span>
           </button>
-          <button className={platformDirectory ? "active" : ""} onClick={() => { setDeviceManager(false); setCoreCabinet(false); setManagedOpen(false); setPortsOpen(false); setPlatformDirectory(true); }} title="Platforms">
+          <button className={platformDirectory ? "active" : ""} onClick={() => { setDeviceManager(false); setCoreCabinet(false); setScriptsOpen(false); setManagedOpen(false); setPortsOpen(false); setPlatformDirectory(true); }} title="Platforms">
             <Gamepad2 />
             <span>Platforms</span>
           </button>
@@ -284,19 +287,23 @@ function Catalog() {
             <Heart />
             <span>Favorites</span>
           </button>
-          <button className={deviceManager ? "active" : ""} onClick={() => { setManagedOpen(false); setPortsOpen(false); setCoreCabinet(false); setDeviceManager(true); }} title="Manage MiSTer">
+          <button className={deviceManager ? "active" : ""} onClick={() => { setManagedOpen(false); setPortsOpen(false); setCoreCabinet(false); setScriptsOpen(false); setDeviceManager(true); }} title="Manage MiSTer">
             <HardDrive />
             <span>Manage MiSTer</span>
           </button>
-          <button className={coreCabinet ? "active" : ""} onClick={() => { setManagedOpen(false); setPortsOpen(false); setDeviceManager(false); setCoreCabinet(true); }} title="MiSTer Cores">
+          <button className={coreCabinet ? "active" : ""} onClick={() => { setManagedOpen(false); setPortsOpen(false); setDeviceManager(false); setScriptsOpen(false); setCoreCabinet(true); }} title="MiSTer Cores">
             <Grid2X2 />
             <span>MiSTer Cores</span>
           </button>
-          <button className={portsOpen ? "active" : ""} onClick={() => { setDeviceManager(false); setCoreCabinet(false); setPlatformDirectory(false); setManagedOpen(false); setPortsOpen(true); }} title="PC-native ports of retro games">
+          <button className={scriptsOpen ? "active" : ""} onClick={() => { setManagedOpen(false); setPortsOpen(false); setDeviceManager(false); setCoreCabinet(false); setScriptsOpen(true); }} title="MiSTer Scripts">
+            <ScrollText />
+            <span>MiSTer Scripts</span>
+          </button>
+          <button className={portsOpen ? "active" : ""} onClick={() => { setDeviceManager(false); setCoreCabinet(false); setScriptsOpen(false); setPlatformDirectory(false); setManagedOpen(false); setPortsOpen(true); }} title="PC-native ports of retro games">
             <Box />
             <span>Ports</span>
           </button>
-          <button className={managedOpen ? "active" : ""} onClick={() => { setDeviceManager(false); setCoreCabinet(false); setPlatformDirectory(false); setPortsOpen(false); setManagedOpen(true); }} title="Manage games on the selected PC"><HardDrive /><span>Managed PC games</span></button>
+          <button className={managedOpen ? "active" : ""} onClick={() => { setDeviceManager(false); setCoreCabinet(false); setScriptsOpen(false); setPlatformDirectory(false); setPortsOpen(false); setManagedOpen(true); }} title="Manage games on the selected PC"><HardDrive /><span>Managed PC games</span></button>
         </nav>
         <button className="settings-link" onClick={() => setSettings(true)} title="Settings">
           <Settings />
@@ -323,7 +330,7 @@ function Catalog() {
           <LibraryCart />
         </header>
         <main>
-          {managedOpen ? <ManagedSteamSection onOpenSettings={() => setSettings(true)} onOpenPorts={() => { setManagedOpen(false); setPortsOpen(true); }} /> : portsOpen ? <PortsSection onClose={() => setPortsOpen(false)} /> : deviceManager ? <MiSTerManager onOpenSettings={() => setSettings(true)} /> : coreCabinet ? <MiSTerCoreCabinet onOpenSettings={() => setSettings(true)} /> : platformDirectory ? <PlatformDirectory onChoose={(next) => { choosePlatform(next); setPlatformDirectory(false); }} /> : <>
+          {managedOpen ? <ManagedSteamSection onOpenSettings={() => setSettings(true)} onOpenPorts={() => { setManagedOpen(false); setPortsOpen(true); }} /> : portsOpen ? <PortsSection onClose={() => setPortsOpen(false)} /> : deviceManager ? <MiSTerManager onOpenSettings={() => setSettings(true)} /> : coreCabinet ? <MiSTerCoreCabinet onOpenSettings={() => setSettings(true)} /> : scriptsOpen ? <MiSTerScripts onOpenSettings={() => setSettings(true)} /> : platformDirectory ? <PlatformDirectory onChoose={(next) => { choosePlatform(next); setPlatformDirectory(false); }} /> : <>
           <div className="platforms">
             <button className={platform === "All" ? "active" : ""} onClick={() => choosePlatform("All")}>All</button>
             {PLATFORMS.map((definition) => <button key={definition.id} className={platform === definition.id ? "active" : ""} onClick={() => choosePlatform(definition.id)}>{definition.shortLabel}</button>)}

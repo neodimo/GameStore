@@ -70,6 +70,17 @@ import {
   readCollectionManifest,
   removeCollectionManifest,
 } from "./collectionIndex";
+import {
+  fetchScriptCatalog,
+  installScript,
+  outdatedFiles,
+  removeScript,
+  scanDeviceScripts,
+  scriptHashKeyPath,
+  scriptStatus,
+  unmanagedScripts,
+  type ScriptEntry,
+} from "./misterScripts";
 import { getArtIndex } from "./artIndex";
 import { cachedCoverPath, cachedRawCoverPath, getCachedCover } from "./coverCache";
 import {
@@ -1077,6 +1088,120 @@ ipcMain.handle("mister-core-install", async (_e, coreId: string) => {
   } catch (error) {
     send("error", error instanceof Error ? error.message : String(error));
     throw error;
+  }
+});
+const scriptHashFile = () => path.join(app.getPath("userData"), "mister-script-hashes.json");
+const readScriptHashes = async (): Promise<Record<string, string>> =>
+  JSON.parse(await fs.readFile(scriptHashFile(), "utf8").catch(() => "{}"));
+const writeScriptHashes = (hashes: Record<string, string>) => fs.writeFile(scriptHashFile(), JSON.stringify(hashes));
+
+const scriptProgress = (entryId: string, stage: string, message: string) =>
+  win?.webContents.send("mister-script-progress", { entryId, stage, message });
+const publicScriptEntry = (entry: ScriptEntry) => ({
+  id: entry.id,
+  packageId: entry.packageId,
+  name: entry.name,
+  author: entry.author,
+  repoUrl: entry.repoUrl,
+  description: entry.description,
+  primaryPath: entry.primaryPath,
+  fileCount: entry.files.length,
+  totalBytes: entry.totalBytes,
+  rebootAfterInstall: entry.rebootAfterInstall,
+});
+ipcMain.handle("mister-scripts-catalog-get", async (_e, force?: boolean) => {
+  const catalog = await fetchScriptCatalog(force);
+  return { entries: catalog.entries.map(publicScriptEntry), unavailable: catalog.unavailable };
+});
+ipcMain.handle("mister-scripts-device-state", async () => {
+  const [{ client, f }, catalog] = await Promise.all([connectFpga(), fetchScriptCatalog()]);
+  try {
+    const { device, seen, scriptFolder } = await scanDeviceScripts({
+      client,
+      root: fatRoot(f.root),
+      entries: catalog.entries,
+      hashCache: await readScriptHashes(),
+      cacheScope: fpgaFingerprint(f),
+      onHashing: (filePath) =>
+        win?.webContents.send("mister-scripts-scan-progress", { message: `Checking ${path.posix.basename(filePath)}…` }),
+    });
+    // A scan of every entry confirmed exactly these, so stale keys drop out here.
+    await writeScriptHashes(seen);
+    return {
+      host: f.host,
+      states: Object.fromEntries(
+        catalog.entries.map((entry) => [
+          entry.id,
+          { status: scriptStatus(entry, device), outdatedFiles: outdatedFiles(entry, device).length },
+        ]),
+      ),
+      unmanaged: unmanagedScripts(scriptFolder, catalog.entries),
+    };
+  } finally {
+    await client.end();
+  }
+});
+const findScriptEntry = async (entryId: string, force: boolean) => {
+  const entry = (await fetchScriptCatalog(force)).entries.find((candidate) => candidate.id === entryId);
+  if (!entry) throw new Error("That script is not in the catalog right now; its source may be unreachable.");
+  return entry;
+};
+ipcMain.handle("mister-script-install", async (_e, entryId: string) => {
+  try {
+    scriptProgress(entryId, "checking", "Reading the latest version from its repository…");
+    // Always re-read the database: a checksum from a ten-minute-old copy is
+    // exactly the stale pin that fails verification after upstream moves.
+    const entry = await findScriptEntry(entryId, true);
+    const { client, f } = await connectFpga();
+    try {
+      const root = fatRoot(f.root);
+      const hashes = await readScriptHashes();
+      const { device } = await scanDeviceScripts({ client, root, entries: [entry], hashCache: hashes, cacheScope: fpgaFingerprint(f) });
+      const written = new Set(
+        await installScript({
+          client,
+          root,
+          entry,
+          device,
+          download: async (url) => {
+            const response = await fetch(url, { headers: { "User-Agent": `GameStore/${app.getVersion()}` } });
+            if (!response.ok) throw new Error(`${entry.name}'s source returned ${response.status} for ${url}.`);
+            return Buffer.from(await response.arrayBuffer());
+          },
+          onProgress: (stage, message) => scriptProgress(entryId, stage, message),
+        }),
+      );
+      // A device with no clock can stamp the new file with the old one's
+      // time, so anything this app overwrote is forgotten outright.
+      if (written.size) {
+        for (const key of Object.keys(hashes)) if (written.has(scriptHashKeyPath(key) ?? "")) delete hashes[key];
+        await writeScriptHashes(hashes);
+      }
+      scriptProgress(
+        entryId,
+        "done",
+        !written.size
+          ? `${entry.name} was already current.`
+          : entry.rebootAfterInstall
+            ? `${entry.name} installed. Reboot the device for it to take effect.`
+            : `${entry.name} installed.`,
+      );
+      return { entryId, filesWritten: written.size };
+    } finally {
+      await client.end();
+    }
+  } catch (error) {
+    scriptProgress(entryId, "error", error instanceof Error ? error.message : String(error));
+    throw error;
+  }
+});
+ipcMain.handle("mister-script-remove", async (_e, entryId: string) => {
+  const entry = await findScriptEntry(entryId, false);
+  const { client, f } = await connectFpga();
+  try {
+    return { entryId, removed: await removeScript(client, fatRoot(f.root), entry) };
+  } finally {
+    await client.end();
   }
 });
 ipcMain.handle("fpga-discover", async () =>

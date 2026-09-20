@@ -97,6 +97,12 @@ interface Window {
     getMisterCoresInstallState(): Promise<{ host: string; installed: Record<string, boolean> }>;
     installMisterCore(coreId: string): Promise<{ coreId: string; installedFile: string }>;
     onMisterCoreInstallProgress(listener: (progress: MiSTerCoreInstallProgress) => void): () => void;
+    getMisterScriptCatalog(force?: boolean): Promise<{ entries: MiSTerScriptEntry[]; unavailable: { packageId: string; name: string; reason: string }[] }>;
+    getMisterScriptsDeviceState(): Promise<{ host: string; states: Record<string, MiSTerScriptState>; unmanaged: string[] }>;
+    installMisterScript(entryId: string): Promise<{ entryId: string; filesWritten: number }>;
+    removeMisterScript(entryId: string): Promise<{ entryId: string; removed: number }>;
+    onMisterScriptProgress(listener: (progress: MiSTerScriptProgress) => void): () => void;
+    onMisterScriptsScanProgress(listener: (progress: { message: string }) => void): () => void;
     discoverFpga(): Promise<NetworkCandidate[]>;
     onFpgaDiscoveryProgress(listener: (progress: { done: number; total: number }) => void): () => void;
     onFpgaLocating(listener: (state: { stage: string }) => void): () => void;
@@ -377,6 +383,25 @@ type MiSTerCoreCatalogEntry = {
 };
 type MiSTerCoreInstallProgress = {
   coreId: string;
+  stage: "checking" | "downloading" | "uploading" | "done" | "error";
+  message: string;
+};
+type MiSTerScriptEntry = {
+  id: string;
+  packageId: string;
+  name: string;
+  author: string;
+  repoUrl: string;
+  description: string;
+  /** Path relative to `/media/fat` of the script the MiSTer menu launches. */
+  primaryPath: string;
+  fileCount: number;
+  totalBytes: number;
+  rebootAfterInstall: boolean;
+};
+type MiSTerScriptState = { status: "not-installed" | "up-to-date" | "update-available"; outdatedFiles: number };
+type MiSTerScriptProgress = {
+  entryId: string;
   stage: "checking" | "downloading" | "uploading" | "done" | "error";
   message: string;
 };
