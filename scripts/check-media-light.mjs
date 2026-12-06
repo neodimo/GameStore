@@ -34,10 +34,15 @@ function directorySize(directory) {
 }
 
 function checkSource() {
-  let trackedBytes = 0
-  const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: root })
+  // Measure the committed blobs, not the working-tree files: a Windows checkout
+  // converts LF to CRLF and would otherwise count ~50 KB the repository never stores.
+  const objectIds = execFileSync('git', ['ls-files', '-s', '-z'], { cwd: root })
     .toString().split('\0').filter(Boolean)
-  for (const name of tracked) trackedBytes += statSync(join(root, name)).size
+    .map((entry) => entry.split(/\s+/)[1])
+  const sizes = execFileSync('git', ['cat-file', '--batch-check=%(objectsize)'], {
+    cwd: root, input: `${objectIds.join('\n')}\n`, maxBuffer: 64 * 1024 * 1024,
+  }).toString().trim().split('\n')
+  const trackedBytes = sizes.reduce((total, size) => total + Number(size), 0)
   if (trackedBytes > config.maxTrackedCoreBytes) {
     failures.push(`Tracked core is ${bytes(trackedBytes)}; budget is ${bytes(config.maxTrackedCoreBytes)}.`)
   }

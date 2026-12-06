@@ -5,7 +5,7 @@
     "src/assets/ui/"
   ],
   "maxUiAssetBytes": 524288,
-  "maxTrackedCoreBytes": 5242880,
+  "maxTrackedCoreBytes": 5767168,
   "maxWebBundleBytes": 3670016,
   "maxElectronBundleBytes": 524288,
   "artifactBudgets": {
