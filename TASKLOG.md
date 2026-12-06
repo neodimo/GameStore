@@ -1074,3 +1074,11 @@
 ## 2026-12-06 — v0.41.1 release verification
 - Release run 47700482061 completed successfully (windows + linux jobs green).
 - v0.41.1 release carries all six assets: Setup .exe + .blockmap, latest.yml, AppImage, .deb, latest-linux.yml. Fixes the v0.41.0 Windows media-light failure.
+
+## 2026-12-06 — v0.42.0 cover-art last resort
+- Root cause of the blank covers: thumbnails.libretro.com is down and answered 404 for every folder listing; `getArtIndex` cached that as an empty index for 7 days, so every unseeded card showed "No confident match". Dreamcast was also missing from the index allowlist.
+- Index: falls back to the `libretro-thumbnails/<System>` GitHub repo (root tree → folder tree, no recursive call); empty listings are rechecked after 6 hours instead of a week.
+- Images: the cover cache, screenshot cache and the renderer `<img>` retry the same file on raw.githubusercontent.com when the server fails.
+- Last resort for real misses, all consoles, visible cards only, after the libretro pass settles: IGDB (exact title) → TheGamesDB (exact title only; the old first-result pick is gone) → keyless Wikipedia infobox cover. Wikipedia requires a normalized exact article title, the console's games category, and an en.wikipedia-hosted (non-free) file, so Commons logos/photos/fan art never qualify. Answers cached 30 days in `wikipedia-covers.json`; 429s back off and retry later.
+- Checked against the live PS1 index: Remote Control Dandy, Linda³ Again, ParanoiaScape, Kowloon's Gate and FF Anthology VI all resolve to No-Intro scans. Live Wikipedia probe: BoomBots, Kowloon's Gate, Killing Zone, Sonic Adventure found; Remote Control Dandy correctly none.
+- 466/466 tests, lint, build, bundle check pass.

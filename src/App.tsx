@@ -33,6 +33,7 @@ import {
 import { createCuratedShelves, games, metaLine, Game } from "./catalog";
 import { translationFor } from "./translationManifest";
 import { ArtworkProvider, useArtwork } from "./artwork";
+import { libretroMirrorUrl } from "./libretroMirror";
 import {
   MISTER_PLATFORMS,
   PLATFORMS,
@@ -734,10 +735,18 @@ function CoverImage({ game, full = false }: { game: Game; full?: boolean }) {
   const artwork = useArtwork();
   const { url } = artwork.artFor(game);
   const [frameRef, near] = useNearViewport<HTMLDivElement>();
+  // A cover that has no match, or whose image is unreachable from every
+  // mirror, gets the last-resort provider search (official IGDB/TheGamesDB
+  // box art for the exact title only).
   useEffect(() => {
-    if (near && !url) artwork.requestFallback(game);
-  }, [near, url, artwork, game]);
-  const src = useCachedCover(url, full, full || near);
+    if (near && (!url || bad)) artwork.requestFallback(game, bad ? url : undefined);
+  }, [near, url, bad, artwork, game]);
+  const cached = useCachedCover(url, full, full || near);
+  // thumbnails.libretro.com mirrors GitHub file for file; when the server is
+  // down, the same official scan is retried from the mirror before giving up.
+  const [mirrored, setMirrored] = useState<string | undefined>(undefined);
+  useEffect(() => setMirrored(undefined), [cached]);
+  const src = mirrored ?? cached;
   useEffect(() => setBad(false), [src]);
   // A cover still being resolved shows an empty frame rather than the
   // no-match message, which would otherwise flash on every card while scrolling.
@@ -756,7 +765,11 @@ function CoverImage({ game, full = false }: { game: Game; full?: boolean }) {
               `${e.currentTarget.naturalWidth} / ${e.currentTarget.naturalHeight}`,
             )
           }
-          onError={() => setBad(true)}
+          onError={() => {
+            const mirror = !mirrored && cached ? libretroMirrorUrl(cached) : null;
+            if (mirror) setMirrored(mirror);
+            else setBad(true);
+          }}
         />
       ) : pending ? null : (
         <div className="cover-fallback">

@@ -28,6 +28,8 @@ contextBridge.exposeInMainWorld("gameStore", {
   getSteamGridDbKey: () => ipcRenderer.invoke("steamgriddb-key-get"),
   setSteamGridDbKey: (key: string) =>
     ipcRenderer.invoke("steamgriddb-key-set", key),
+  findWikipediaCover: (title: string, platform: string) =>
+    ipcRenderer.invoke("wikipedia-cover", title, platform),
   findTheGamesDbArt: (title: string, platform?: string) =>
     ipcRenderer.invoke("thegamesdb-art", title, platform),
   getArtIndex: (system: string, folder: string, force?: boolean) =>

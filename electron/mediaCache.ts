@@ -1,4 +1,5 @@
 import { app, BrowserWindow } from "electron";
+import { libretroMirrorUrl } from "./libretroMirror";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -114,10 +115,13 @@ export const cacheScreenshots = async (gameId: string, urls: string[]) => {
     try {
       await fs.access(file);
     } catch {
-      const response = await fetch(sourceUrl, {
-        headers: { "User-Agent": `GameStore/${app.getVersion()}` },
-      });
-      if (!response.ok) continue;
+      const headers = { "User-Agent": `GameStore/${app.getVersion()}` };
+      let response = await fetch(sourceUrl, { headers }).catch(() => null);
+      // Same files on libretro's GitHub mirror when the thumbnail server is down.
+      const mirror = libretroMirrorUrl(sourceUrl);
+      if (!response?.ok && mirror)
+        response = await fetch(mirror, { headers }).catch(() => null);
+      if (!response?.ok) continue;
       const temp = `${file}.part`;
       await fs.writeFile(temp, Buffer.from(await response.arrayBuffer()));
       await fs.rename(temp, file);

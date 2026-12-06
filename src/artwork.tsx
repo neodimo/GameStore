@@ -96,8 +96,11 @@ type ArtworkApi = {
   setOverride(game: Game, choice: Override): void;
   clearOverride(game: Game): void;
   hasOverride(game: Game): boolean;
-  /** Ask the secondary provider for a currently visible PS2/Xbox 360 miss. */
-  requestFallback(game: Game): void;
+  /**
+   * Last-resort search for a visible card with no cover, or whose cover could
+   * not be loaded from libretro or its mirror (`brokenUrl`).
+   */
+  requestFallback(game: Game, brokenUrl?: string): void;
   refreshIndex(): Promise<void>;
   /** Catalog games with neither an automatic match nor a manual override. */
   unmatched: number;
@@ -279,34 +282,59 @@ export function ArtworkProvider({
     setOverrides(next);
   }, []);
 
-  const requestFallback = useCallback((game: Game) => {
-    // Libretro's PS2/Xbox 360/Dreamcast packs are incomplete. Ask TheGamesDB only for
-    // cards that actually enter the viewport, rather than firing a catalog-
-    // sized burst of provider searches during startup.
-    if (!window.gameStore || (!theGamesDbEnabled && !igdbEnabled) || !["PS2", "X360", "DC"].includes(game.platform)) return;
-    if (overrides[game.id] || auto[game.id] || fallbackRequested.current.has(game.id)) return;
+  const [broken, setBroken] = useState<Record<string, string>>({});
+  const requestFallback = useCallback((game: Game, brokenUrl?: string) => {
+    // The last resort only runs for cards that actually enter the viewport,
+    // rather than firing a catalog-sized burst of provider searches at startup.
+    // Every source here is held to an exact title match on the right console,
+    // so a miss stays a miss instead of becoming a lookalike or fan cover.
+    if (!window.gameStore || overrides[game.id]) return;
+    if (auto[game.id] && !brokenUrl) return;
+    // Wait for this console's libretro index and fuzzy pass first; the card
+    // re-asks once they settle, and most misses resolve there for free.
+    const index = indexes[platformOf(game.platform).id];
+    if (!brokenUrl && (index?.status === "loading" || index?.status === "idle" || (resolving && !(game.id in auto))))
+      return;
+    if (fallbackRequested.current.has(game.id)) return;
     fallbackRequested.current.add(game.id);
-    const igdb = igdbEnabled
-      ? window.gameStore.findIgdbMedia(game.title, game.platform).then((choices) => {
-          const exact = choices.find((choice) => normalizeTitle(choice.title) === normalizeTitle(game.title));
-          return exact?.cover ? { url: exact.cover, source: "IGDB" } : null;
-        }).catch(() => null)
-      : Promise.resolve(null);
-    void igdb.then((igdbCover) => {
-      if (igdbCover) return igdbCover;
-      if (!theGamesDbEnabled) return null;
-      return window.gameStore!.findTheGamesDbArt(game.title, game.platform).then((choices) => {
-        const exact = choices.find((choice) =>
-          normalizeTitle(choice.title) === normalizeTitle(game.title),
-        );
-        const url = (exact ?? choices[0])?.url;
-        return url ? { url, source: "TheGamesDB" } : null;
-      });
-    }).then((choice) => setFallback((current) => ({ ...current, [game.id]: choice ?? null })))
-      // A missing API key is a settings state, not a render failure. Keep the
-      // card's normal no-match affordance and do not retry it on every paint.
-      .catch(() => setFallback((current) => ({ ...current, [game.id]: null })));
-  }, [auto, overrides, theGamesDbEnabled, igdbEnabled]);
+    if (brokenUrl) setBroken((current) => ({ ...current, [game.id]: brokenUrl }));
+    const exact = (title: string) => normalizeTitle(title) === normalizeTitle(game.title);
+    const igdb = () =>
+      igdbEnabled
+        ? window.gameStore!.findIgdbMedia(game.title, game.platform)
+            .then((choices) => {
+              const hit = choices.find((choice) => exact(choice.title));
+              return hit?.cover ? { url: hit.cover, source: "IGDB" } : null;
+            })
+            .catch(() => null)
+        : Promise.resolve(null);
+    const theGamesDb = () =>
+      theGamesDbEnabled
+        ? window.gameStore!.findTheGamesDbArt(game.title, game.platform)
+            .then((choices) => {
+              // Exact title only. Taking the first result when nothing matched
+              // is how an unrelated game's box ended up on a card.
+              const hit = choices.find((choice) => exact(choice.title));
+              return hit ? { url: hit.url, source: "TheGamesDB" } : null;
+            })
+            .catch(() => null)
+        : Promise.resolve(null);
+    // Keyless, so it is the one last resort every install has.
+    let busy = false;
+    const wikipedia = () =>
+      window.gameStore!.findWikipediaCover(game.title, game.platform)
+        .then((cover) => (cover ? { url: cover.url, source: "Wikipedia" } : null))
+        .catch(() => {
+          busy = true;
+          return null;
+        });
+    void (async () => {
+      const choice = (await igdb()) ?? (await theGamesDb()) ?? (await wikipedia());
+      // A rate-limited lookup is retried the next time the card is shown.
+      if (!choice && busy) fallbackRequested.current.delete(game.id);
+      setFallback((current) => ({ ...current, [game.id]: choice ?? null }));
+    })();
+  }, [auto, overrides, indexes, resolving, theGamesDbEnabled, igdbEnabled]);
 
   // Memoized so a card only re-renders when artwork state actually changes,
   // rather than on every render of the provider.
@@ -324,6 +352,10 @@ export function ArtworkProvider({
           variant: manual.label,
           manual: true,
         };
+      const secondary = fallback[game.id];
+      // A matched libretro cover that failed to load everywhere yields to the
+      // last-resort result; otherwise the No-Intro scan always wins.
+      if (secondary && broken[game.id]) return { url: secondary.url, source: secondary.source, manual: false };
       const match = auto[game.id];
       if (match)
         return {
@@ -333,7 +365,6 @@ export function ArtworkProvider({
           variant: match.tags.join(" · ") || match.label,
           manual: false,
         };
-      const secondary = fallback[game.id];
       if (secondary)
         return { url: secondary.url, source: secondary.source, manual: false };
       // Catalog seeds stay as the offline fallback until the index arrives.
@@ -357,7 +388,7 @@ export function ArtworkProvider({
     // moment a second platform existed.
     unmatched: games.filter((g) => !overrides[g.id] && !auto[g.id]).length,
     resolvable: games.length,
-  }), [indexes, resolving, auto, overrides, fallback, games, persist, load, requestFallback]);
+  }), [indexes, resolving, auto, overrides, fallback, broken, games, persist, load, requestFallback]);
   return (
     <ArtworkContext.Provider value={api}>{children}</ArtworkContext.Provider>
   );

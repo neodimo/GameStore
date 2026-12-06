@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { mediaAssetUrl } from "./mediaCache";
+import { libretroMirrorUrl } from "./libretroMirror";
 
 /**
  * Libretro publishes every PlayStation cover as a 512x512 PNG averaging ~433 KB.
@@ -80,12 +81,27 @@ const shrink = (buffer: Buffer) => {
   return resized.toJPEG(QUALITY);
 };
 
+/**
+ * Fetches a cover, retrying libretro covers from their GitHub mirror. The
+ * thumbnail server going down used to blank every uncached cover; the mirror
+ * carries the identical official scans under the identical names.
+ */
+const fetchCover = async (url: string): Promise<Response> => {
+  const headers = { "User-Agent": `GameStore/${app.getVersion()}` };
+  const mirror = libretroMirrorUrl(url);
+  try {
+    const response = await fetch(url, { headers });
+    if (response.ok || !mirror) return response;
+  } catch (error) {
+    if (!mirror) throw error;
+  }
+  return fetch(mirror!, { headers });
+};
+
 const fetchAndStore = async (url: string): Promise<string | null> => {
   await acquire();
   try {
-    const response = await fetch(url, {
-      headers: { "User-Agent": `GameStore/${app.getVersion()}` },
-    });
+    const response = await fetchCover(url);
     if (!response.ok) throw new Error(`Cover fetch returned ${response.status}`);
     const encoded = shrink(Buffer.from(await response.arrayBuffer()));
     if (!encoded.length) throw new Error("Cover re-encode produced no data.");
@@ -117,9 +133,7 @@ const fetchAndStore = async (url: string): Promise<string | null> => {
 const fetchAndStoreRaw = async (url: string): Promise<string | null> => {
   await acquire();
   try {
-    const response = await fetch(url, {
-      headers: { "User-Agent": `GameStore/${app.getVersion()}` },
-    });
+    const response = await fetchCover(url);
     if (!response.ok) throw new Error(`Cover fetch returned ${response.status}`);
     const data = Buffer.from(await response.arrayBuffer());
     if (!data.length) throw new Error("Cover fetch produced no data.");

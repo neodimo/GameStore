@@ -134,6 +134,7 @@ import {
 } from "./steamDeploy";
 import { verticalGridFor } from "./steamGridDb";
 import { findIgdbMedia } from "./igdb";
+import { getWikipediaCover } from "./wikipediaCover";
 import { remoteSteamTransport } from "./steamTransport";
 import {
   pickPortExecutable,
@@ -797,6 +798,8 @@ ipcMain.handle("media-cache-clear", clearMediaCache);
 const THE_GAMES_DB_PLATFORM: Record<string, string> = {
   PS1: "10",
   PS2: "11",
+  N64: "3",
+  SAT: "17",
   X360: "14",
   DC: "16",
 };
@@ -873,6 +876,9 @@ ipcMain.handle("thegamesdb-art", async (_e, title: string, platform?: string) =>
   }
   return candidates.slice(0, 24);
 });
+ipcMain.handle("wikipedia-cover", (_e, title: string, platform: string) =>
+  getWikipediaCover(String(title), String(platform)),
+);
 ipcMain.handle("igdb-media", async (_e, title: string, platform?: string) => {
   const credentials = (await readSettings()).igdb;
   if (!credentials?.clientId || !credentials?.clientSecret)

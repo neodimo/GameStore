@@ -14,6 +14,11 @@ interface Window {
     /** Only whether a key is stored; the value never leaves the main process. */
     getSteamGridDbKey(): Promise<{ configured: boolean }>;
     setSteamGridDbKey(key: string): Promise<{ configured: boolean }>;
+    /** Keyless last resort: the infobox cover of the game's Wikipedia article. */
+    findWikipediaCover(
+      title: string,
+      platform: CatalogPlatformId,
+    ): Promise<{ url: string; title: string; source: string } | null>;
     findTheGamesDbArt(
       title: string,
       platform?: CatalogPlatformId,
