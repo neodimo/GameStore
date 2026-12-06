@@ -1082,3 +1082,7 @@
 - Last resort for real misses, all consoles, visible cards only, after the libretro pass settles: IGDB (exact title) → TheGamesDB (exact title only; the old first-result pick is gone) → keyless Wikipedia infobox cover. Wikipedia requires a normalized exact article title, the console's games category, and an en.wikipedia-hosted (non-free) file, so Commons logos/photos/fan art never qualify. Answers cached 30 days in `wikipedia-covers.json`; 429s back off and retry later.
 - Checked against the live PS1 index: Remote Control Dandy, Linda³ Again, ParanoiaScape, Kowloon's Gate and FF Anthology VI all resolve to No-Intro scans. Live Wikipedia probe: BoomBots, Kowloon's Gate, Killing Zone, Sonic Adventure found; Remote Control Dandy correctly none.
 - 466/466 tests, lint, build, bundle check pass.
+
+## 2026-12-06 — v0.42.0 release verification
+- Release workflow run 47709507483 succeeded (linux + windows jobs).
+- All six assets published: Setup exe + blockmap, latest.yml, AppImage, deb, latest-linux.yml.
