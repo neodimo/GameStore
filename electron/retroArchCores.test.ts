@@ -4,7 +4,7 @@ import { installRetroCore, isRetroPlatform, listRetroCores } from "./retroArchCo
 describe("RetroArch core management", () => {
   it("lists the recommended core first for every supported console", async () => {
     const result = await listRetroCores("linux", vi.fn().mockResolvedValue({ stdout: "", stderr: "", code: 0 }));
-    expect(result.map((platform) => platform.platform)).toEqual(["PS1", "N64", "PS2", "SAT"]);
+    expect(result.map((platform) => platform.platform)).toEqual(["PS1", "N64", "PS2", "SAT", "DC"]);
     expect(result.every((platform) => platform.cores[0].recommended)).toBe(true);
   });
 

@@ -798,6 +798,7 @@ const THE_GAMES_DB_PLATFORM: Record<string, string> = {
   PS1: "10",
   PS2: "11",
   X360: "14",
+  DC: "16",
 };
 let nextTheGamesDbRequestAt = 0;
 let theGamesDbQueue: Promise<void> = Promise.resolve();

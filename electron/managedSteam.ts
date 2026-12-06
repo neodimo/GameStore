@@ -67,12 +67,12 @@ export function legacyCandidates(entries: VdfMap[], data: Registry, home: string
     if (!portRoot && !rom) return [];
     if (exe.includes('/../') || rom?.includes('/../')) return [];
     const platform = rom ? rom.split('/').slice(-2)[0] : 'Unknown';
-    if (!portRoot && !['PS1', 'N64', 'SAT'].includes(platform)) return [];
+    if (!portRoot && !['PS1', 'N64', 'SAT', 'DC'].includes(platform)) return [];
     const core = args.match(/([^/" ]+)_libretro\.(so|dll)/)?.[1];
     return [{ appId, title: e.AppName, kind: portRoot ? 'port' as const : 'emulated' as const,
       platform, coreId: core, portId: portRoot ? exe.slice(portRoot.length).split('/')[0] : undefined,
       location: portRoot ? exe.slice(0, exe.lastIndexOf('/')) : rom!,
-      collection: portRoot ? 'Ports' : platform === 'SAT' ? 'Saturn' : platform,
+      collection: portRoot ? 'Ports' : platform === 'SAT' ? 'Saturn' : platform === 'DC' ? 'Dreamcast' : platform,
       installedAt: 'Unknown (imported)', updatedAt: new Date().toISOString(), deployment: 'ready' as const, shortcut: e }];
   });
 }

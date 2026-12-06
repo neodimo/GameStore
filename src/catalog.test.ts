@@ -18,6 +18,18 @@ describe('catalog invariants',()=>{
   // Saturn discs are Redump `.cue` names; the extension must already be gone.
   expect(saturn.every(g=>!/\.(cue|chd|bin|iso)$/i.test(g.coverName??''))).toBe(true);
  });
+ it('adds an English-release Dreamcast catalog with its own box-art pack',()=>{
+  const dc=games.filter(g=>g.platform==='DC');
+  expect(dc.length).toBeGreaterThanOrEqual(250);
+  expect(dc.every(g=>g.id.startsWith('dc-'))).toBe(true);
+  expect(dc.every(g=>g.region==='USA'||g.region==='Europe')).toBe(true);
+  expect(dc.filter(g=>g.cover).every(g=>g.cover!.includes('Sega%20-%20Dreamcast'))).toBe(true);
+  // LaunchBox has no region field; the English filter must still drop
+  // Japan-only releases rather than let them through on a USA default.
+  expect(dc.some(g=>/\(Japan\)/.test(g.coverName??''))).toBe(false);
+  for(const title of ['Shenmue','Jet Grind Radio','Skies of Arcadia','SoulCalibur'])
+   expect(dc.some(g=>g.title===title),title).toBe(true);
+ });
  /**
   * Demo and preview discs the PlayStation patterns did not describe, because
   * Sega labelled its Saturn ones differently. `Pandemonium!` is pinned beside

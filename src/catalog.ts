@@ -785,6 +785,7 @@ export const games: Game[] = [
     .map((game) => ({ ...game, curatorNote: undefined })),
   ...n64Games,
   ...saturnGames,
+  ...dreamcastGames,
   ...ps2Games,
   ...x360Games,
 ].map(flavored);
@@ -838,6 +839,7 @@ import { ps1Expansion } from "./ps1Expansion";
 import { usCatalog } from "./ps1UsCatalog";
 import { n64Games } from "./n64Catalog";
 import { saturnGames } from "./satCatalog";
+import { dreamcastGames } from "./dcCatalog";
 import { ps2Games } from "./ps2Catalog";
 import { x360Games } from "./x360Catalog";
 import { translationManifest } from "./translationManifest";

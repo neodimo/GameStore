@@ -43,6 +43,10 @@ const LONGPLAY_SOURCES: Record<string, { query: string; excluded: RegExp }> = {
     query: "title:(Longplay) AND (title:(X360) OR title:(\"Xbox 360\")) AND mediatype:movies",
     excluded: /\bxbox\s*(?:one|series)\b/i,
   },
+  DC: {
+    query: "title:(Longplay) AND title:(Dreamcast) AND mediatype:movies",
+    excluded: /\bnaomi\b/i,
+  },
 };
 /**
  * `PlayStation` also matches every later console, and those are near enough to

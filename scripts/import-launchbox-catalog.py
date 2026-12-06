@@ -30,6 +30,9 @@ Usage:
   python3 scripts/import-launchbox-catalog.py src/ps2UsCatalog.ts \
       --launchbox-platform "Sony Playstation 2" \
       --thumbnail-system "Sony - PlayStation 2" --limit 220
+  python3 scripts/import-launchbox-catalog.py src/dcUsCatalog.ts \
+      --launchbox-platform "Sega Dreamcast" \
+      --thumbnail-system "Sega - Dreamcast" --limit 2000 --english-only
 """
 
 from __future__ import annotations
@@ -41,6 +44,7 @@ import re
 import shutil
 import tempfile
 import unicodedata
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -54,9 +58,15 @@ THUMBNAIL_ROOT = "https://thumbnails.libretro.com"
 # releases. Matched against the game name, which is the only signal available
 # here — there is no dump filename to test the way the OpenVGDB importer does.
 NON_RETAIL = re.compile(
-    r"\b(demo|beta|prototype|sampler|kiosk|trade demo|not for resale|bonus disc)\b",
+    r"\b(demo|beta|prototype|sampler|kiosk|trade demo|not for resale|bonus disc)\b|: the trial$",
     re.IGNORECASE,
 )
+
+# Japan-only releases LaunchBox nonetheless files with an ESRB rating, which
+# is the one signal `--english-only` cannot see through. Named, like the PS1
+# importer's Pizza Hut discs, because no pattern separates them from real
+# English releases. The plain USA `Seaman` record is kept.
+JAPAN_ONLY_DESPITE_RATING = {"Seaman: Kindan no Pet: 2001 Nen Taiouban"}
 
 
 def _ps1_importer():
@@ -137,20 +147,53 @@ def thumbnail_names(system: str, cache: Path | None) -> dict[str, str]:
         page = (cache / member).read_text(encoding="utf-8", errors="replace")
     else:
         url = f"{THUMBNAIL_ROOT}/{urllib.parse.quote(system)}/Named_Boxarts/"
-        with urllib.request.urlopen(url) as response:
-            page = response.read().decode("utf-8", errors="replace")
-        if cache is not None:
+        try:
+            with urllib.request.urlopen(url) as response:
+                page = response.read().decode("utf-8", errors="replace")
+        except urllib.error.HTTPError:
+            page = ""
+        if cache is not None and page:
             (cache / member).write_text(page, encoding="utf-8")
+
+    names = [urllib.parse.unquote(href)[: -len(".png")] for href in re.findall(r'href="([^"]+\.png)"', page)]
+    if not names:
+        # The thumbnail server's directory listing went empty in December
+        # 2026 (every Named_Boxarts path 404'd, its root index listed no
+        # systems). The same packs are published as one GitHub repository per
+        # system, so the names are read from that repository's tree instead.
+        names = github_boxart_names(system, cache)
 
     rank = {"(USA": 0, "(Europe": 1, "(World": 2}
     best: dict[str, tuple[int, str]] = {}
-    for href in re.findall(r'href="([^"]+\.png)"', page):
-        name = urllib.parse.unquote(href)[: -len(".png")]
+    for name in names:
         score = next((value for prefix, value in rank.items() if prefix in name), 3)
         key = match_key(name)
         if key and (key not in best or score < best[key][0]):
             best[key] = (score, name)
     return {key: name for key, (_, name) in best.items()}
+
+
+ENGLISH_ART = re.compile(r"\((?:USA|Europe|World|UK)\b")
+
+
+def github_boxart_names(system: str, cache: Path | None) -> list[str]:
+    """Box-art names from `libretro-thumbnails/<System_-_Name>` on GitHub."""
+    member = f"boxarts-{slug(system)}-github.json"
+    if cache is not None and (cache / member).exists():
+        tree = json.loads((cache / member).read_text(encoding="utf-8"))
+    else:
+        repository = system.replace(" ", "_")
+        url = f"https://api.github.com/repos/libretro-thumbnails/{repository}/git/trees/master?recursive=1"
+        with urllib.request.urlopen(url) as response:
+            tree = json.loads(response.read().decode("utf-8"))
+        if cache is not None:
+            (cache / member).write_text(json.dumps(tree), encoding="utf-8")
+    prefix = "Named_Boxarts/"
+    return [
+        entry["path"][len(prefix) : -len(".png")]
+        for entry in tree.get("tree", [])
+        if entry.get("path", "").startswith(prefix) and entry["path"].endswith(".png")
+    ]
 
 
 def load_launchbox(metadata: Path, platform: str) -> list[dict[str, object]]:
@@ -212,6 +255,11 @@ def main() -> None:
     parser.add_argument("--thumbnail-system", required=True)
     parser.add_argument("--limit", type=int, default=220)
     parser.add_argument("--cache", type=Path)
+    parser.add_argument(
+        "--english-only",
+        action="store_true",
+        help="Keep only releases with an ESRB rating or a USA/Europe/World box-art dump.",
+    )
     arguments = parser.parse_args()
     cache = arguments.cache
     if cache is not None:
@@ -242,11 +290,32 @@ def main() -> None:
             str(game["title"]),
         )
     )
+    if arguments.english_only:
+        # LaunchBox carries no region per game, and its Dreamcast set is
+        # roughly a third Japan-only. Two independent signals mark a release
+        # that shipped in English: an ESRB rating (only North American
+        # releases are rated) or a published USA/Europe/World box-art dump.
+        # Either one keeps the record; a Japan-only title has neither.
+        unique = [
+            game
+            for game in unique
+            if game["title"] not in JAPAN_ONLY_DESPITE_RATING
+            and (
+                (game["esrb"] and game["esrb"] != "Not Rated")
+                or ENGLISH_ART.search(covers.get(match_key(str(game["title"])), ""))
+            )
+        ]
+
     records = unique[: arguments.limit]
 
     matched = 0
     for record in records:
         name = covers.get(match_key(str(record["title"])))
+        # A Japan-only dump for an English release is the wrong box (Record of
+        # Lodoss War matched a Japanese demo disc). Leaving it empty hands the
+        # card to the runtime resolver instead of seeding a wrong cover.
+        if name and arguments.english_only and not ENGLISH_ART.search(name):
+            name = None
         if name:
             record["coverName"] = name
             matched += 1

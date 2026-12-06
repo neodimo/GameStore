@@ -8,6 +8,7 @@ const PLATFORM_IDS: Record<string, number> = {
   PS2: 8,
   N64: 4,
   SAT: 32,
+  DC: 23,
   X360: 12,
 };
 

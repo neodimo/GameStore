@@ -129,7 +129,7 @@ export const romDirectory = (os: PcOs, home: string, platform: RetroPlatform | "
       ? joinPath(os, home, "GameStore", "roms", platform)
       : joinPath(os, home, LINUX_RETRO_ROOT, "gamestore", platform);
 
-const PRIMARY_ORDER = [".m3u", ".cue", ".chd", ".pbp", ".iso", ".ccd", ".z64", ".n64", ".v64", ".bin", ".img"];
+const PRIMARY_ORDER = [".m3u", ".gdi", ".cue", ".chd", ".cdi", ".pbp", ".iso", ".ccd", ".z64", ".n64", ".v64", ".bin", ".img"];
 
 /**
  * Picks the one file RetroArch should be handed.

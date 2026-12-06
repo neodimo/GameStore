@@ -33,6 +33,7 @@ describe("platform identity", () => {
     expect(CATALOG_PLATFORMS.filter((platform) => !platform.mister).map((p) => p.catalogId)).toEqual([
       "PS2",
       "X360",
+      "DC",
     ]);
   });
 

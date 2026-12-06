@@ -27,14 +27,14 @@ export type DeviceFolder = (typeof DEVICE_FOLDERS)[number];
  * verified to have no libretro core (Xbox 360) or MiSTer core (both) before
  * being added, so neither may ever be offered as an FPGA transfer.
  */
-export const LIBRARY_FOLDERS = ["PSX", "N64", "Saturn", "PS2", "X360"] as const;
+export const LIBRARY_FOLDERS = ["PSX", "N64", "Saturn", "PS2", "X360", "Dreamcast"] as const;
 export type LibraryFolder = (typeof LIBRARY_FOLDERS)[number];
 
 export type CatalogPlatformDefinition = {
   /** Library folder, and for MiSTer-capable consoles the core folder too. */
   deviceFolder: LibraryFolder;
   /** Catalog identity. Deliberately separate: the PS1 catalog uses the `PSX` core folder. */
-  catalogId: "PS1" | "N64" | "SAT" | "PS2" | "X360";
+  catalogId: "PS1" | "N64" | "SAT" | "PS2" | "X360" | "DC";
   label: string;
   /** Accepted image extensions, lowercase and dotted. */
   extensions: string[];
@@ -144,6 +144,23 @@ export const CATALOG_PLATFORMS: CatalogPlatformDefinition[] = [
     extensions: [".iso", ".xex", ".zar"],
     layout: "folder",
     transferHint: "Xbox 360 releases are ISO disc images or extracted XEX folders.",
+    mister: false,
+    bios: [],
+  },
+  {
+    // No MiSTer Dreamcast core exists: checked against the Distribution,
+    // Unofficial and BIOS databases Update All reads, none of which carry one.
+    // It reaches hardware through the PC lane, where libretro's Flycast core is
+    // published on both the Linux and Windows x86_64 nightlies.
+    deviceFolder: "Dreamcast",
+    catalogId: "DC",
+    label: "Sega Dreamcast",
+    // GD-ROM dumps ship as GDI track sets (Redump) or CHD; CDI is the
+    // self-boot format most older collections use. BIN/CUE covers the
+    // MIL-CD releases that were ordinary CDs.
+    extensions: [".chd", ".gdi", ".cdi", ".cue", ".bin", ".raw"],
+    layout: "folder",
+    transferHint: "Dreamcast releases are CHD, GDI, CDI or BIN/CUE disc images.",
     mister: false,
     bios: [],
   },

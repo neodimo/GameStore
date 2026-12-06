@@ -10,9 +10,9 @@ import type { PcOs, RunCommand } from "./pcTarget";
  * 360 is a catalog and library console only, served by the Ports section's
  * recompilations rather than by an emulator core that does not exist.
  */
-export type RetroPlatform = "PS1" | "N64" | "SAT" | "PS2";
+export type RetroPlatform = "PS1" | "N64" | "SAT" | "PS2" | "DC";
 
-const RETRO_PLATFORMS = new Set<string>(["PS1", "N64", "SAT", "PS2"]);
+const RETRO_PLATFORMS = new Set<string>(["PS1", "N64", "SAT", "PS2", "DC"]);
 
 /** Whether RetroArch has a core for this catalog console. */
 export const isRetroPlatform = (id: string | undefined): id is RetroPlatform =>
@@ -65,11 +65,20 @@ const CORE_CATALOG: Array<Omit<RetroCorePlatform, "cores"> & { cores: Array<Omit
       { id: "mednafen_saturn", name: "Beetle Saturn", description: "Accuracy-focused alternative with higher CPU requirements.", recommended: false },
     ],
   },
+  {
+    platform: "DC",
+    label: "Sega Dreamcast",
+    cores: [
+      // Flycast is the only maintained Dreamcast core libretro publishes; it
+      // runs GDI, CHD and CDI and boots most titles with its high-level BIOS.
+      { id: "flycast", name: "Flycast", description: "The maintained Dreamcast core; runs GDI, CHD and CDI, upscales well, boots without a BIOS for most games.", recommended: true },
+    ],
+  },
 ];
 
 // Every id here was confirmed present on both the Linux and Windows nightly
 // indexes at buildbot.libretro.com before being listed as installable.
-const BUILD_BOT_IDS = new Set(["swanstation", "pcsx_rearmed", "mupen64plus_next", "parallel_n64", "kronos", "mednafen_saturn", "pcsx2", "play"]);
+const BUILD_BOT_IDS = new Set(["swanstation", "pcsx_rearmed", "mupen64plus_next", "parallel_n64", "kronos", "mednafen_saturn", "pcsx2", "play", "flycast"]);
 
 export const coreCatalog = () => CORE_CATALOG.map((platform) => ({
   ...platform,

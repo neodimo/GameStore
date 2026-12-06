@@ -140,6 +140,7 @@ const SYSTEM_ALIASES: Record<string, RegExp> = {
   N64: /nintendo\W*(?:64|n64)\b|\bn64\b/i,
   SAT: /sega\s*saturn|\bsaturn\b/i,
   X360: /xbox\s*360|\bxbox\b|\bx360\b/i,
+  DC: /dreamcast|\bdc\b/i,
 };
 
 /**
@@ -154,6 +155,7 @@ const SYSTEM_GROUP_ALIASES: Record<string, RegExp> = {
   N64: /\bnintendo\b/i,
   SAT: /\bsega\b/i,
   X360: /\bmicrosoft\b|\bxbox\b/i,
+  DC: /\bsega\b/i,
 };
 
 // The broad `PlayStation` alias is only ambiguous for the original system.

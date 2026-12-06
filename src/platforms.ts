@@ -17,7 +17,7 @@ import {
  */
 
 /** Catalog identity. What a `Game.platform` carries. */
-export type PlatformId = "PS1" | "N64" | "SAT" | "PS2" | "X360";
+export type PlatformId = "PS1" | "N64" | "SAT" | "PS2" | "X360" | "DC";
 
 export type PlatformDefinition = {
   id: PlatformId;
@@ -46,6 +46,7 @@ const SHORT_LABELS: Record<PlatformId, string> = {
   SAT: "Saturn",
   PS2: "PS2",
   X360: "Xbox 360",
+  DC: "Dreamcast",
 };
 
 /**
@@ -60,6 +61,7 @@ const THUMBNAIL_SYSTEMS: Record<PlatformId, string> = {
   SAT: "Sega%20-%20Saturn",
   PS2: "Sony%20-%20PlayStation%202",
   X360: "Microsoft%20-%20Xbox%20360",
+  DC: "Sega%20-%20Dreamcast",
 };
 
 export const PLATFORMS: PlatformDefinition[] = CATALOG_PLATFORMS.map((device) => ({

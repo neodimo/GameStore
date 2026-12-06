@@ -151,6 +151,7 @@ const ORIGINS: Record<string, string[]> = {
   SAT: ["saturn"],
   PS2: ["ps2"],
   X360: ["x360"],
+  DC: ["dc", "dreamcast"],
 };
 
 const IGDB_PLATFORM_NAMES: Record<string, string[]> = {
@@ -159,6 +160,7 @@ const IGDB_PLATFORM_NAMES: Record<string, string[]> = {
   SAT: ["Sega Saturn"],
   PS2: ["PlayStation 2"],
   X360: ["Xbox 360"],
+  DC: ["Dreamcast"],
 };
 
 /**

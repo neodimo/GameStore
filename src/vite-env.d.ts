@@ -276,7 +276,7 @@ type SteamDeployResult = {
 /** MiSTer core folder. Mirrors `DEVICE_FOLDERS` in electron/devicePlatforms.ts. */
 type DeviceFolderId = "PSX" | "N64" | "Saturn";
 /** Catalog platform. Mirrors `PlatformId` in src/platforms.ts. */
-type CatalogPlatformId = "PS1" | "N64" | "SAT" | "PS2" | "X360";
+type CatalogPlatformId = "PS1" | "N64" | "SAT" | "PS2" | "X360" | "DC";
 type BiosStatus = { platform: DeviceFolderId; ready: boolean; files: { name: string; present: boolean }[] };
 /** Partial: a device cache written before a console existed has no entry for it. */
 type DeviceLibrary = { host: string; folders: Partial<Record<DeviceFolderId, string[]>>; bios: BiosStatus[] };

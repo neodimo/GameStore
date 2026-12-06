@@ -280,10 +280,10 @@ export function ArtworkProvider({
   }, []);
 
   const requestFallback = useCallback((game: Game) => {
-    // Libretro's PS2/Xbox 360 packs are incomplete. Ask TheGamesDB only for
+    // Libretro's PS2/Xbox 360/Dreamcast packs are incomplete. Ask TheGamesDB only for
     // cards that actually enter the viewport, rather than firing a catalog-
     // sized burst of provider searches during startup.
-    if (!window.gameStore || (!theGamesDbEnabled && !igdbEnabled) || !["PS2", "X360"].includes(game.platform)) return;
+    if (!window.gameStore || (!theGamesDbEnabled && !igdbEnabled) || !["PS2", "X360", "DC"].includes(game.platform)) return;
     if (overrides[game.id] || auto[game.id] || fallbackRequested.current.has(game.id)) return;
     fallbackRequested.current.add(game.id);
     const igdb = igdbEnabled

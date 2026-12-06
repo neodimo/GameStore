@@ -6,7 +6,7 @@
   ],
   "maxUiAssetBytes": 524288,
   "maxTrackedCoreBytes": 5242880,
-  "maxWebBundleBytes": 3145728,
+  "maxWebBundleBytes": 3670016,
   "maxElectronBundleBytes": 524288,
   "artifactBudgets": {
     ".exe": 125829120,
