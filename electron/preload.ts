@@ -152,6 +152,13 @@ contextBridge.exposeInMainWorld("gameStore", {
   transferToFpga: (title: string, platform: string) => ipcRenderer.invoke("fpga-transfer", title, platform),
   transferLibraryToFpga: (title: string, platform: string) => ipcRenderer.invoke("fpga-transfer-library", title, platform),
   getLibraryCart: () => ipcRenderer.invoke("library-cart-get"),
+  getRecompOverview: (catalog: { id: string; title: string; platform: string }[], force?: boolean) =>
+    ipcRenderer.invoke("recomp-overview", catalog, force),
+  openRecompGame: (solutionId: string) => ipcRenderer.invoke("recomp-open-game", solutionId),
+  getRecompOriginalStatus: (title: string, platform: string) =>
+    ipcRenderer.invoke("recomp-original-status", title, platform),
+  removeRecompOriginal: (request: { title: string; platform: string; solutionName: string; paths: string[] }) =>
+    ipcRenderer.invoke("recomp-original-remove", request),
   removeLibraryCartItem: (id: string) => ipcRenderer.invoke("library-cart-remove", id),
   checkoutLibraryCart: () => ipcRenderer.invoke("library-cart-checkout"),
   onLibraryChanged: (listener: () => void) => {

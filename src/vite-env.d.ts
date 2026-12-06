@@ -150,8 +150,25 @@ interface Window {
     onTranslationPatchError(callback: (payload: { gameId: string; message: string }) => void): () => void;
     applyTranslation(request: TranslationApplyRequest): Promise<TranslationProvenance>;
     listTranslations(): Promise<TranslationProvenance[]>;
+    /** Recomp Launcher catalog matches for the given games, plus launcher/catalog state. */
+    getRecompOverview(catalog: { id: string; title: string; platform: CatalogPlatformId }[], force?: boolean): Promise<RecompOverview>;
+    openRecompGame(solutionId: string): Promise<{ opened: string; inLauncher: boolean }>;
+    getRecompOriginalStatus(title: string, platform: CatalogPlatformId): Promise<RecompOriginalStatus>;
+    removeRecompOriginal(request: { title: string; platform: CatalogPlatformId; solutionName: string; paths: string[] }): Promise<{ removed: string[]; bytes: number; canceled: boolean }>;
   };
 }
+type RecompOverview = {
+  launcher: { installed: boolean; libraryPath: string; libraryDir?: string; installedCount: number };
+  catalog: { source: "remote" | "cache" | "launcher-cache" | "unavailable"; fetchedAt?: number; updated?: string; appCount: number; error?: string };
+  matches: Record<string, RecompGameMatch>;
+};
+type RecompGameMatch = import("../electron/recompCatalog").RecompMatch & {
+  installed?: { solutionId: string; path: string; version?: string; name?: string };
+};
+type RecompOriginalStatus = {
+  files: { path: string; bytes: number; kind: "folder" | "file"; fromCart: boolean }[];
+  bytes: number;
+};
 type TranslationApplyRequest = {
   gameId: string;
   title: string;

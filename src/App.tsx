@@ -18,6 +18,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   RefreshCw,
+  Rocket,
   RotateCcw,
   ScrollText,
   Search,
@@ -50,6 +51,7 @@ import { MiSTerCoreCabinet } from "./MiSTerCoreCabinet";
 import { MiSTerScripts } from "./MiSTerScripts";
 import { ManagedSteamSection } from "./ManagedSteamSection";
 import { PortsSection } from "./PortsSection";
+import { RECOMP_TECHNIQUE_LABELS } from "../electron/recompCatalog";
 
 type Sort = "title" | "rating";
 type PlatformFilter = "All" | Game["platform"];
@@ -98,6 +100,7 @@ function Catalog() {
   const [managedOpen, setManagedOpen] = useState(false);
   const [facet, setFacet] = useState("All flavors");
   const [translation, setTranslation] = useState(false);
+  const [recompOnly, setRecompOnly] = useState(false);
   const [favoriteOnly, setFavoriteOnly] = useState(false);
   const [sort, setSort] = useState<Sort>("title");
   const [selected, setSelected] = useState<string | null>(null);
@@ -112,6 +115,10 @@ function Catalog() {
   // records the patcher writes, so the badge reflects work that actually
   // happened rather than merely that a translation exists for the title.
   const [patched, setPatched] = useState<Map<string, TranslationProvenance>>(new Map());
+  // Which games have a native PC build in Recomp Launcher, and which of those
+  // are already set up on this machine. One IPC round trip per load; the
+  // 2,400-app catalog itself stays in the main process.
+  const [recomp, setRecomp] = useState<RecompOverview | null>(null);
   const detailsRef = useRef<HTMLDivElement>(null);
   const visiblePlatformGames = useMemo(() => games.filter((game) => platform === "All" || game.platform === platform), [platform]);
   const genres = useMemo(() => Array.from(new Set(visiblePlatformGames.flatMap((g) => g.genres))).sort(), [visiblePlatformGames]);
@@ -140,6 +147,7 @@ function Catalog() {
             !g.genres.some((item) => hiddenGenres.has(item)) &&
             (facet === "All flavors" || g.facets.includes(facet)) &&
             (!translation || !!g.translation) &&
+            (!recompOnly || !!recomp?.matches[g.id]) &&
             (!favoriteOnly || favorites.has(g.id))
           );
         })
@@ -148,7 +156,7 @@ function Catalog() {
             ? (b.rating?.score ?? -Infinity) - (a.rating?.score ?? -Infinity) || a.title.localeCompare(b.title)
             : a.title.localeCompare(b.title),
         ),
-    [visiblePlatformGames, query, region, genre, hiddenGenres, facet, translation, favoriteOnly, favorites, sort],
+    [visiblePlatformGames, query, region, genre, hiddenGenres, facet, translation, recompOnly, recomp, favoriteOnly, favorites, sort],
   );
   const groups = useMemo(() => {
     const rows: Game[][] = [];
@@ -216,12 +224,17 @@ function Catalog() {
     void loadPatched();
     return window.gameStore?.onLibraryChanged(() => void loadPatched());
   }, []);
+  useEffect(() => {
+    const catalog = games.map(({ id, title, platform }) => ({ id, title, platform }));
+    window.gameStore?.getRecompOverview(catalog).then(setRecomp).catch(() => setRecomp(null));
+  }, []);
   const reset = () => {
     setQuery("");
     setRegion("All regions");
     setGenre("All genres");
     setFacet("All flavors");
     setTranslation(false);
+    setRecompOnly(false);
     setFavoriteOnly(false);
     setDeviceManager(false);
     setCoreCabinet(false); setScriptsOpen(false);
@@ -235,6 +248,7 @@ function Catalog() {
     genre !== "All genres" ||
     facet !== "All flavors" ||
     translation ||
+    recompOnly ||
     favoriteOnly || hiddenGenres.size > 0 || platform !== "All";
   const choosePlatform = (next: PlatformFilter) => {
     setPlatform(next);
@@ -377,6 +391,16 @@ function Catalog() {
               />{" "}
               English patch
             </label>
+            {recomp && (
+              <label className="check" title="Games with a native PC recomp, decomp or port available through Recomp Launcher">
+                <input
+                  type="checkbox"
+                  checked={recompOnly}
+                  onChange={(e) => setRecompOnly(e.target.checked)}
+                />{" "}
+                <Rocket /> Recomp Launcher
+              </label>
+            )}
             <span className="spacer" />
             <select
               value={sort}
@@ -435,6 +459,7 @@ function Catalog() {
                       favorite={favorites.has(game.id)}
                       onFpga={fpgaGameIds.has(game.id)}
                       patched={patched.get(game.id)}
+                      recomp={recomp?.matches[game.id]}
                       onFav={() => toggleFav(game.id)}
                       onOpen={() =>
                         setSelected(selected === game.id ? null : game.id)
@@ -448,6 +473,12 @@ function Catalog() {
                     ref={detailsRef}
                     game={row.find((g) => g.id === selected)!}
                     favorite={favorites.has(selected!)}
+                    recomp={recomp?.matches[selected!]}
+                    launcher={recomp?.launcher}
+                    onRecompChanged={() => {
+                      const catalog = games.map(({ id, title, platform }) => ({ id, title, platform }));
+                      window.gameStore?.getRecompOverview(catalog).then(setRecomp).catch(() => {});
+                    }}
                     onFav={() => toggleFav(selected!)}
                     onClose={() => setSelected(null)}
                     onFindArt={() =>
@@ -963,6 +994,7 @@ function GameCard({
   favorite,
   onFpga,
   patched,
+  recomp,
   onFav,
   onOpen,
   onContextMenu,
@@ -972,6 +1004,7 @@ function GameCard({
   favorite: boolean;
   onFpga: boolean;
   patched?: TranslationProvenance;
+  recomp?: RecompGameMatch;
   onFav: () => void;
   onOpen: () => void;
   onContextMenu: (x: number, y: number) => void;
@@ -1022,6 +1055,25 @@ function GameCard({
         {art.confidence === "low" && (
           <span className="art-flag">CHECK ART</span>
         )}
+        {/*
+          * A native PC build exists in Recomp Launcher. The tag names the
+          * technique because recomp, decomp and port carry different
+          * expectations (ROM-revision strictness, especially); once the launcher
+          * has the game set up on this machine, that fact wins the tag.
+          */}
+        {recomp && (
+          <span
+            className={`recomp-tag ${recomp.installed ? "installed" : ""} ${recomp.best.nativeLinux ? "" : "windows-only"}`}
+            title={
+              recomp.installed
+                ? `Set up in Recomp Launcher as ${recomp.installed.name ?? recomp.best.name}`
+                : `${recomp.best.name} · ${recomp.best.nativeLinux ? "native Linux build" : "Windows build only"}${recomp.solutions.length > 1 ? ` · ${recomp.solutions.length} solutions in Recomp Launcher` : ""}`
+            }
+          >
+            <Rocket />
+            {recomp.installed ? "IN LAUNCHER" : RECOMP_TECHNIQUE_LABELS[recomp.best.technique].toUpperCase()}
+          </span>
+        )}
         <i>
           <ChevronDown />
         </i>
@@ -1049,11 +1101,14 @@ const Detail = forwardRef<
   {
     game: Game;
     favorite: boolean;
+    recomp?: RecompGameMatch;
+    launcher?: RecompOverview["launcher"];
+    onRecompChanged?: () => void;
     onFav: () => void;
     onClose: () => void;
     onFindArt: () => void;
   }
->(({ game, favorite, onFav, onClose, onFindArt }, ref) => {
+>(({ game, favorite, recomp, launcher, onRecompChanged, onFav, onClose, onFindArt }, ref) => {
   const artwork = useArtwork();
   const art = artwork.artFor(game);
   const [transfer, setTransfer] = useState<{
@@ -1238,6 +1293,7 @@ const Detail = forwardRef<
           </details>
         </aside>
         <section className="detail-media">
+          {recomp && <RecompPanel key={game.id} game={game} match={recomp} launcher={launcher} onChanged={onRecompChanged} />}
           <Acquisition game={game} />
           <MediaGallery game={game} />
         </section>
@@ -1245,6 +1301,243 @@ const Detail = forwardRef<
     </div>
   );
 });
+
+/**
+ * The game's native PC build, as Recomp Launcher knows it.
+ *
+ * This is the hand-off from GameStore (find the game, acquire the dump) to
+ * Recomp Launcher (turn the dump into a native build and keep it updated).
+ * When several projects cover one game the launcher's recommendation leads,
+ * provided it runs natively on Linux; the rest are a click away rather than a
+ * decision the user has to make up front. Once the launcher reports the game
+ * set up, the panel offers to retire the original download GameStore holds,
+ * because at that point it is only taking up disk.
+ */
+function RecompPanel({
+  game,
+  match,
+  launcher,
+  onChanged,
+}: {
+  game: Game;
+  match: RecompGameMatch;
+  launcher?: RecompOverview["launcher"];
+  onChanged?: () => void;
+}) {
+  const [showAll, setShowAll] = useState(false);
+  const [original, setOriginal] = useState<RecompOriginalStatus | null>(null);
+  const [cleanup, setCleanup] = useState<{ state: "idle" | "working" | "done" | "error"; message?: string }>({ state: "idle" });
+  const best = match.best;
+  const installedSolution = match.installed
+    ? match.solutions.find((solution) => solution.id === match.installed!.solutionId) ?? best
+    : undefined;
+  /** The build the panel leads with: the installed one if any, else the ranked best. */
+  const shown = installedSolution ?? best;
+  const alternatives = match.solutions.filter((solution) => solution.id !== shown.id);
+
+  useEffect(() => {
+    if (!match.installed || !window.gameStore) return;
+    let cancelled = false;
+    window.gameStore
+      .getRecompOriginalStatus(game.title, game.platform)
+      .then((status) => { if (!cancelled) setOriginal(status); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [game.title, game.platform, match.installed]);
+
+  const removeOriginal = async () => {
+    if (!original?.files.length || !window.gameStore) return;
+    setCleanup({ state: "working" });
+    try {
+      const result = await window.gameStore.removeRecompOriginal({
+        title: game.title,
+        platform: game.platform,
+        solutionName: installedSolution?.name ?? best.name,
+        paths: original.files.map((file) => file.path),
+      });
+      if (result.canceled) { setCleanup({ state: "idle" }); return; }
+      setCleanup({ state: "done", message: `Removed ${formatBytes(result.bytes)}. The Recomp Launcher install was left alone.` });
+      setOriginal({ files: [], bytes: 0 });
+      onChanged?.();
+    } catch (error) {
+      setCleanup({ state: "error", message: error instanceof Error ? error.message : String(error) });
+    }
+  };
+
+  const osLabel = (solution: RecompGameMatch["best"]) =>
+    solution.nativeLinux && solution.nativeWindows ? "Windows · Linux native" : solution.nativeLinux ? "Linux native" : solution.nativeWindows ? "Windows only" : solution.systems.join(" · ");
+  const originalWarning =
+    installedSolution?.original === "in-place"
+      ? "This build starts from your original files, so they must stay where they are."
+      : installedSolution?.original === "unknown"
+        ? "The launcher's recipe does not say whether this build keeps reading your original. Start it from the launcher first and only remove the original once it plays."
+        : undefined;
+
+  return (
+    <div className={`recomp-panel ${match.installed ? "installed" : ""}`}>
+      <header>
+        <Rocket />
+        <div>
+          <h4>{match.installed ? "Set up in Recomp Launcher" : "Native PC build available"}</h4>
+          <p>
+            {match.installed
+              ? `${match.installed.name ?? installedSolution?.name}${match.installed.version ? ` · ${match.installed.version}` : ""} is installed at ${match.installed.path}`
+              : `Recomp Launcher can turn your copy of ${game.title} into a native PC game. ${match.solutions.length === 1 ? "One project covers it." : `${match.solutions.length} projects cover it; the one below is the launcher's pick that runs natively on Linux.`}`}
+          </p>
+        </div>
+      </header>
+      <div className="recomp-solution">
+        <div className="recomp-solution-head">
+          <b>{shown.name}</b>
+          <span className="recomp-chip technique">{RECOMP_TECHNIQUE_LABELS[shown.technique]}</span>
+          <span className={`recomp-chip ${shown.nativeLinux ? "linux" : "windows"}`}>{osLabel(shown)}</span>
+          {shown.recommended && <span className="recomp-chip pick">Launcher's pick</span>}
+          {shown.archived && <span className="recomp-chip warn">No longer updated</span>}
+        </div>
+        <p className="recomp-meta">
+          {[
+            shown.why,
+            shown.players ? `${shown.players.toLocaleString()} players` : null,
+            shown.downloads ? `${shown.downloads.toLocaleString()} downloads` : null,
+            shown.version ? `v${shown.version!.replace(/^v/, "")}` : null,
+            shown.bundleGame ? `Part of a bundle: ${shown.bundleGame}` : null,
+          ].filter(Boolean).join(" · ")}
+        </p>
+        {shown.needs && <p className="recomp-needs">Needs: {shown.needs}</p>}
+        <div className="recomp-actions">
+          <button onClick={() => window.gameStore?.openRecompGame(shown.id)}>
+            <Rocket /> {launcher?.installed ? "Open in Recomp Launcher" : "View on recomplauncher.com"}
+          </button>
+          {shown.projectUrl && (
+            <button className="ghost" onClick={() => open(shown.projectUrl!)}>
+              <ExternalLink /> Project
+            </button>
+          )}
+          {!launcher?.installed && (
+            <button className="ghost" onClick={() => open("https://recomplauncher.com/get")}>
+              <Download /> Get Recomp Launcher
+            </button>
+          )}
+        </div>
+        {!launcher?.installed && (
+          <p className="recomp-hint">Recomp Launcher is not installed on this machine yet. It does the setup: pick your dump once and it builds, updates and launches the game.</p>
+        )}
+      </div>
+      {alternatives.length > 0 && (
+        <div className="recomp-alternatives">
+          <button className="ghost" onClick={() => setShowAll((value) => !value)}>
+            <ChevronDown className={showAll ? "open" : ""} /> {showAll ? "Hide" : "Show"} {alternatives.length} other {alternatives.length === 1 ? "project" : "projects"}
+          </button>
+          {showAll && (
+            <ul>
+              {alternatives.map((solution) => (
+                <li key={solution.id}>
+                  <b>{solution.name}</b>
+                  <span className="recomp-chip technique">{RECOMP_TECHNIQUE_LABELS[solution.technique]}</span>
+                  <span className={`recomp-chip ${solution.nativeLinux ? "linux" : "windows"}`}>{osLabel(solution)}</span>
+                  {solution.recommended && <span className="recomp-chip pick">Launcher's pick</span>}
+                  <small>{[solution.players ? `${solution.players.toLocaleString()} players` : null, solution.archived ? "no longer updated" : null].filter(Boolean).join(" · ")}</small>
+                  <button className="ghost" onClick={() => window.gameStore?.openRecompGame(solution.id)} title="Open this project's page">
+                    <ExternalLink />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {match.installed && original && original.files.length > 0 && cleanup.state !== "done" && (
+        <div className="recomp-cleanup">
+          <div>
+            <b>Original download still in your library · {formatBytes(original.bytes)}</b>
+            <p>
+              {originalWarning ?? "Recomp Launcher keeps its own copy of the game data, so the original GameStore downloaded is no longer needed."}
+            </p>
+            <ul>
+              {original.files.map((file) => <li key={file.path}>{file.path}</li>)}
+            </ul>
+          </div>
+          <button
+            className={installedSolution?.original === "copied" ? "" : "ghost"}
+            disabled={cleanup.state === "working" || installedSolution?.original === "in-place"}
+            onClick={() => void removeOriginal()}
+            title={installedSolution?.original === "in-place" ? "This build reads the original in place" : "Delete the original after confirming"}
+          >
+            <Trash2 /> {cleanup.state === "working" ? "Removing…" : "Remove original"}
+          </button>
+        </div>
+      )}
+      {cleanup.message && <p className={`recomp-cleanup-note ${cleanup.state}`}>{cleanup.message}</p>}
+    </div>
+  );
+}
+
+/** Settings → PC / Steam: where Recomp Launcher was found and how fresh its catalog is. */
+function RecompSettings() {
+  const [overview, setOverview] = useState<RecompOverview | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async (force?: boolean) => {
+    if (!window.gameStore) return;
+    setBusy(true);
+    try {
+      setOverview(await window.gameStore.getRecompOverview([], force));
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const sourceLabel: Record<RecompOverview["catalog"]["source"], string> = {
+    remote: "downloaded from recomplauncher.com",
+    cache: "from GameStore's cached copy",
+    "launcher-cache": "from Recomp Launcher's own cache",
+    unavailable: "unavailable",
+  };
+  return (
+    <>
+      <hr />
+      <h2><Rocket /> Recomp Launcher</h2>
+      <p>
+        Games with a native PC recompilation, decompilation or port carry a tag in the catalog and a
+        <b> Recomp Launcher</b> filter. Matches come from the launcher's public catalog; games the launcher
+        has set up on this machine are read from its library file and offered an original-download cleanup.
+      </p>
+      {overview && (
+        <dl className="recomp-settings-facts">
+          <div>
+            <dt>Launcher</dt>
+            <dd>{overview.launcher.installed ? `Found · ${overview.launcher.installedCount} ${overview.launcher.installedCount === 1 ? "game" : "games"} set up` : "Not installed on this machine"}</dd>
+          </div>
+          <div>
+            <dt>Library file</dt>
+            <dd>{overview.launcher.libraryPath}</dd>
+          </div>
+          {overview.launcher.libraryDir && (
+            <div>
+              <dt>Game builds</dt>
+              <dd>{overview.launcher.libraryDir}</dd>
+            </div>
+          )}
+          <div>
+            <dt>Catalog</dt>
+            <dd>
+              {overview.catalog.appCount ? `${overview.catalog.appCount.toLocaleString()} projects ${sourceLabel[overview.catalog.source]}` : sourceLabel[overview.catalog.source]}
+              {overview.catalog.fetchedAt ? ` · fetched ${new Date(overview.catalog.fetchedAt).toLocaleString()}` : ""}
+              {overview.catalog.error ? ` · last download failed: ${overview.catalog.error}` : ""}
+            </dd>
+          </div>
+        </dl>
+      )}
+      <div className="settings-actions">
+        <button disabled={busy} onClick={() => void load(true)}>
+          <RefreshCw className={busy ? "spin" : ""} /> {busy ? "Refreshing…" : "Refresh catalog"}
+        </button>
+        <button className="ghost" onClick={() => open("https://recomplauncher.com/get")}>
+          <ExternalLink /> recomplauncher.com
+        </button>
+      </div>
+    </>
+  );
+}
 
 function Acquisition({ game }: { game: Game }) {
   const [openPanel, setOpenPanel] = useState(false);
@@ -2506,6 +2799,7 @@ function ProviderSettings({
           </button>
         </div>
         {pcTest && <p className="test-result">{pcTest}</p>}
+        <RecompSettings />
         {pcTarget.os && <>
         <hr />
         <h2>RetroArch</h2>

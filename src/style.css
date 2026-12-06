@@ -2715,3 +2715,88 @@ footer {
 .managed-game dt { color: #b4b8bd; }
 .managed-game dd { margin: 0; overflow-wrap: anywhere; }
 .managed-status { color: #edb444; font-size: 13px; }
+
+/* ============================================================
+ * Recomp Launcher — v0.40.0
+ * Native PC builds (recomp / decomp / port) matched from the launcher's catalog
+ * ============================================================ */
+.filters .check svg { width: 13px; height: 13px; color: var(--amber); }
+/*
+ * Card tag. Bottom-left is the one corner the cover badges leave free: region
+ * sits top-left, translation top-right, MiSTer presence bottom-right. Amber is
+ * "available", green is "already set up here", and a Windows-only build is
+ * dimmed so a Linux user reads it as second-class at a glance.
+ */
+.recomp-tag {
+  position: absolute;
+  left: 7px;
+  bottom: 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #111;
+  background: var(--amber);
+  border: 1px solid var(--amber);
+  border-radius: 3px;
+}
+.recomp-tag svg { width: 10px; height: 10px; }
+.recomp-tag.windows-only { color: #d9c7a0; background: #2a1c05e8; border-color: #8a6a2a; }
+.recomp-tag.installed { color: #0b1a0e; background: #8dd36e; border-color: #8dd36e; }
+.art-flag ~ .recomp-tag, .recomp-tag ~ .art-flag { bottom: 34px; }
+.recomp-panel {
+  border: 1px solid #5a4a22;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #1a1609, #101214 70%);
+  padding: 12px;
+  display: grid;
+  gap: 11px;
+}
+.recomp-panel.installed { border-color: #4a7a3a; background: linear-gradient(180deg, #0f1a0e, #101214 70%); }
+.recomp-panel > header { display: flex; gap: 10px; align-items: start; }
+.recomp-panel > header > svg { width: 20px; height: 20px; flex: none; color: var(--amber); margin-top: 2px; }
+.recomp-panel.installed > header > svg { color: #8dd36e; }
+.recomp-panel h4 { margin: 0 0 3px; font: 600 15px "Space Grotesk"; }
+.recomp-panel > header p { margin: 0; font-size: 12px; color: #c5c9cb; overflow-wrap: anywhere; }
+.recomp-solution { border: 1px solid #3b3f42; border-radius: 7px; background: #15181a; padding: 10px; display: grid; gap: 7px; }
+.recomp-solution-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.recomp-solution-head b { font: 600 14px "Space Grotesk"; margin-right: 2px; }
+.recomp-chip { padding: 2px 7px; border-radius: 10px; font-size: 10px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; border: 1px solid #4a4f52; color: #b7bcbe; }
+.recomp-chip.technique { color: var(--amber); border-color: #7a5a1c; }
+.recomp-chip.linux { color: #8dd36e; border-color: #4a7a3a; }
+.recomp-chip.windows { color: #8dd3ff; border-color: #2f5a74; }
+.recomp-chip.pick { color: #111; background: var(--amber); border-color: var(--amber); }
+.recomp-chip.warn { color: #ff9a7a; border-color: #7a3a2a; }
+.recomp-meta, .recomp-needs, .recomp-hint { margin: 0; font-size: 12px; color: var(--muted); }
+.recomp-needs { color: #c5c9cb; }
+.recomp-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.recomp-panel button {
+  display: inline-flex; align-items: center; gap: 6px;
+  border: 1px solid var(--amber); background: var(--amber); color: #111;
+  border-radius: 6px; padding: 8px 10px; font-weight: 600; cursor: pointer;
+}
+.recomp-panel button svg { width: 14px; height: 14px; }
+.recomp-panel button:disabled { opacity: 0.5; cursor: default; }
+.recomp-panel button.ghost { background: transparent; color: #d1d3d4; border-color: #41464a; }
+.recomp-panel button.ghost:hover { border-color: var(--amber); color: var(--amber); }
+.recomp-alternatives > button.ghost { padding: 6px 8px; font-weight: 500; font-size: 12px; }
+.recomp-alternatives > button svg { transition: transform 0.15s; }
+.recomp-alternatives > button svg.open { transform: rotate(180deg); }
+.recomp-alternatives ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.recomp-alternatives li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 7px 9px; border: 1px solid #2c3033; border-radius: 6px; background: #121416; font-size: 12px; }
+.recomp-alternatives li b { font: 600 13px "Space Grotesk"; }
+.recomp-alternatives li small { color: var(--muted); }
+.recomp-alternatives li > button { margin-left: auto; padding: 4px 6px; }
+.recomp-cleanup { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px; border: 1px solid #4a3a1c; border-radius: 7px; background: #1b1710; }
+.recomp-cleanup b { font-size: 13px; color: #d8b978; }
+.recomp-cleanup p { margin: 4px 0 6px; font-size: 12px; color: #c5c9cb; }
+.recomp-cleanup ul { margin: 0; padding: 0; list-style: none; font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+.recomp-cleanup-note { margin: 0; font-size: 12px; color: #8dd36e; }
+.recomp-cleanup-note.error { color: #ff9a7a; }
+.recomp-settings-facts { display: grid; gap: 6px; margin: 10px 0; font-size: 12px; }
+.recomp-settings-facts > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px; }
+.recomp-settings-facts dt { color: var(--muted); }
+.recomp-settings-facts dd { margin: 0; overflow-wrap: anywhere; }

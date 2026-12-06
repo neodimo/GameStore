@@ -92,6 +92,14 @@ Media candidates are downloaded after installation from their original providers
 
 ## Private download providers
 
+## Recomp Launcher
+
+- Games with a native PC build in [Recomp Launcher](https://recomplauncher.com) carry a **Recomp**, **Decomp** or **PC port** tag on their card, and the filter bar gains a **Recomp Launcher** checkbox that narrows any console to those games.
+- Matches come from the launcher's public catalog (`pc-catalog.json`), cached locally for twelve hours and refreshable from **Settings → PC / Steam → Recomp Launcher**. Only whole-title matches scoped to the game's console count; an unreleased project never earns a tag.
+- When several projects cover one game, the detail panel leads with the launcher's own recommendation provided it runs natively on Linux, then the most-played native Linux build; Windows-only builds are listed but never first. Every other project stays one click away.
+- **Open in Recomp Launcher** uses the launcher's `recomplauncher://game/<id>` link, which only opens that game's page. Without the launcher installed, the same page opens on recomplauncher.com next to a **Get Recomp Launcher** button.
+- Games the launcher has already set up on this machine (read from its `library.json`) show **IN LAUNCHER** instead. If GameStore still holds the original download for such a game, the panel offers **Remove original**: a native confirmation lists the exact files, only GameStore's own `Games` tree is ever deleted, and builds whose recipe starts from the original in place are refused rather than offered.
+
 - Real-Debrid and TorBox API tokens live under **Settings → Download providers** and are stored through Electron `safeStorage` when the OS keychain is available. Tokens never enter exports, catalog data, logs, or GitHub.
 - Debrid APIs do not discover game torrents. Add a trusted HTTPS collection `.torrent` URL once in Settings. GameStore indexes only its metadata locally, matches each game/release by filename and region, and shows the exact contained candidates in the Download rail.
 - Selecting a collection candidate uploads the torrent to Real-Debrid and calls selective file-ID selection for that candidate; unrelated files in the system-wide torrent are not selected for the account download.

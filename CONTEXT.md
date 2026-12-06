@@ -1,5 +1,15 @@
 # GameStore context
 
+## Recomp Launcher tag and filter (2026-12-05)
+
+DiMo's 12/5 request: a filter and a card tag for games that have a recomp/decomp in Recomp Launcher, the hand-off to feel seamless, and when several solutions exist lean toward the most popular one the launcher recommends that works natively on Linux. Mirrors the manual process worked out in #general-tech on 12/4 and 12/5: acquire the dump, set the game up through Recomp Launcher, sync it to Steam, then retire the original source once the build no longer needs it (Longshot reads its romfs in place and keeps its `.nup`; most others do not).
+
+- `electron/recompCatalog.ts` is the pure matcher (shared with the renderer like `devicePlatforms.ts`): whole-title key equality scoped to the game's console via the catalog `origin` or IGDB platform names; bundles match through their sub-games; `soon` apps are excluded. Ranking: native Linux, then the launcher's `titles[].pick`, then live over archived, then players, downloads, stars. Live run on 2026-12-05: 463 of 2,381 catalog games matched (PS1 163, N64 96, Saturn 17, PS2 99, Xbox 360 88).
+- `electron/recompLauncher.ts` fetches `https://recomplauncher.com/pc-catalog.json` (12 h cache under userData, falls back to GameStore's cache, then the launcher's own `cache/pc-catalog.json`), reads the launcher's `library.json` (Tauri data dir for `com.recomplauncher.app` on each OS), and finds/removes GameStore's original download for a game. Removal is confined to the managed `Games` tree and confirmed in a native dialog listing the files.
+- The boot recipe's `files.how` decides the cleanup offer: `folder`/`setup`/`none` → copied (offer removal); `flag`/`env` → in place (refuse); `self` → unknown (offer with a warning to launch first). The launcher's install record is never modified.
+- UI: `.recomp-tag` on cards (amber available, green `IN LAUNCHER`, dimmed Windows-only), **Recomp Launcher** filter checkbox, `RecompPanel` at the top of the detail media column, `RecompSettings` under Settings → PC / Steam. Deep link `recomplauncher://game/<id>` when the launcher is installed, else `https://recomplauncher.com/game/<id>`.
+- Not done: driving Recomp Launcher's install headlessly from GameStore (the launcher has no public install CLI; `--play` and the deep link are its only external entry points), and the Steam shortcut step, which Recomp Launcher's own Steam hand-off and `scripts/recomp_steam_sync.py` cover outside GameStore.
+
 ## Ports release status (2026-09-06)
 
 v0.28.0 published Linux assets but Windows packaging was blocked by a POSIX executable-bit test assertion. v0.28.1 is released with successful Windows/Linux CI and all six assets, including the Windows installer. It corrects that test while preserving cross-platform extraction/content checks. Ports catalog and pipeline are unchanged from v0.28.0. Real end-to-end port installation is still unverified; CI establishes build/package correctness only. See TASKLOG.md for exact release evidence.

@@ -143,6 +143,16 @@ import {
   type PortInstallPlan,
 } from "./portsPipeline";
 import { fetchLatestRelease } from "./portsRelease";
+import {
+  installedSolution,
+  matchRecompCatalog,
+  recompLauncherGameLink,
+  recompLauncherGamePage,
+  recompLauncherLibraryPath,
+  type RecompCatalogGame,
+  type RecompMatch,
+} from "./recompCatalog";
+import { findOriginals, loadRecompCatalog, readRecompLauncher, removeOriginals } from "./recompLauncher";
 import { downloadAsset, stageRelease } from "./portsInstall";
 
 let win: BrowserWindow | null = null;
@@ -2082,6 +2092,85 @@ ipcMain.handle("translation-apply", async (_e, request: {
 });
 ipcMain.handle("translation-list", () => readProvenance(libraryRoot()));
 ipcMain.handle("library-cart-get", () => getCart(libraryRoot()));
+
+/**
+ * Recomp Launcher: which catalog games have a native PC build, which of those
+ * are already set up on this machine, and what the launcher recommends.
+ *
+ * The matcher runs in the main process so the 3.7 MB catalog never crosses
+ * IPC; the renderer sends its catalog identities and receives one small map.
+ */
+const recompLibraryPath = () =>
+  recompLauncherLibraryPath(process.platform, app.getPath("home"), {
+    APPDATA: process.env.APPDATA,
+    XDG_DATA_HOME: process.env.XDG_DATA_HOME,
+  });
+const recompCacheDir = () => path.join(app.getPath("userData"), "recomp-launcher");
+
+ipcMain.handle("recomp-overview", async (_e, catalog: RecompCatalogGame[], force?: boolean) => {
+  const libraryPath = recompLibraryPath();
+  const [state, launcher] = await Promise.all([
+    loadRecompCatalog({ cacheDir: recompCacheDir(), launcherLibraryPath: libraryPath, force }),
+    readRecompLauncher(libraryPath),
+  ]);
+  const matches: Record<string, RecompMatch & { installed?: { solutionId: string; path: string; version?: string; name?: string } }> =
+    state.catalog ? matchRecompCatalog(state.catalog, catalog) : {};
+  for (const match of Object.values(matches)) {
+    const found = installedSolution(match, launcher.games);
+    if (found) match.installed = { solutionId: found.solution.id, path: found.installed.path, version: found.installed.version, name: found.installed.name };
+  }
+  return {
+    launcher: { installed: launcher.installed, libraryPath: launcher.libraryPath, libraryDir: launcher.libraryDir, installedCount: Object.keys(launcher.games).length },
+    catalog: { source: state.source, fetchedAt: state.fetchedAt, updated: state.updated, appCount: state.appCount, error: state.error },
+    matches,
+  };
+});
+
+/**
+ * Opens the game's page in Recomp Launcher when it is installed, otherwise
+ * the same page on recomplauncher.com, where the launcher itself can be had.
+ * The deep link only ever shows a page; the launcher installs nothing from it.
+ */
+ipcMain.handle("recomp-open-game", async (_e, solutionId: string) => {
+  const launcher = await readRecompLauncher(recompLibraryPath());
+  const url = launcher.installed ? recompLauncherGameLink(solutionId) : recompLauncherGamePage(solutionId);
+  await shell.openExternal(url);
+  return { opened: url, inLauncher: launcher.installed };
+});
+
+ipcMain.handle("recomp-original-status", async (_e, title: string, platform: string) => {
+  const files = await findOriginals(libraryRoot(), title, platform);
+  return { files, bytes: files.reduce((sum, file) => sum + file.bytes, 0) };
+});
+
+/**
+ * Deletes the original download after the user confirms in a native dialog.
+ * The confirmation lives here rather than in the renderer so a stray click
+ * can never reach `fs.rm` without a second, modal decision.
+ */
+ipcMain.handle("recomp-original-remove", async (_e, request: { title: string; platform: string; solutionName: string; paths: string[] }) => {
+  if (!win) throw new Error("GameStore's window is not available.");
+  const files = await findOriginals(libraryRoot(), request.title, request.platform);
+  const targets = files.filter((file) => request.paths.includes(file.path));
+  if (!targets.length) return { removed: [], bytes: 0, canceled: false };
+  const total = targets.reduce((sum, file) => sum + file.bytes, 0);
+  const gb = (total / 1024 ** 3).toFixed(total >= 10 * 1024 ** 3 ? 0 : 1);
+  const { response } = await dialog.showMessageBox(win, {
+    type: "warning",
+    buttons: ["Delete original", "Keep it"],
+    defaultId: 1,
+    cancelId: 1,
+    title: "Remove the original download?",
+    message: `Delete the original ${request.title} download (${gb} GB)?`,
+    detail:
+      `${request.solutionName} is set up in Recomp Launcher. Start it from the launcher first and make sure it plays without the original.\n\n` +
+      `This removes:\n${targets.map((file) => `• ${file.path}`).join("\n")}\n\nThe Recomp Launcher install is not touched.`,
+  });
+  if (response !== 0) return { removed: [], bytes: 0, canceled: true };
+  const result = await removeOriginals(libraryRoot(), targets.map((file) => file.path));
+  win.webContents.send("library-changed");
+  return { ...result, canceled: false };
+});
 ipcMain.handle("library-cart-remove", async (_e, id: string) => {
   const cart = await removeFromCart(libraryRoot(), id);
   win?.webContents.send("library-changed");
