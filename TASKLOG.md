@@ -1070,3 +1070,7 @@
 - v0.41.0 (run 47616742397): Windows failed `check:media-light`, "Tracked core is 5.03 MiB; budget is 5.00 MiB". Linux passed.
 - Cause: the check summed working-tree file sizes; the Windows checkout converts LF→CRLF (+~50 KB). Committed size is 4.99 MiB, 13 KB under the cap after the Dreamcast list.
 - Fix: measure committed blob sizes via `git cat-file --batch-check`, and raise `maxTrackedCoreBytes` to 5.50 MiB for headroom. v0.41.0 left as-is (Linux assets only); v0.41.1 carries the fix.
+
+## 2026-12-06 — v0.41.1 release verification
+- Release run 47700482061 completed successfully (windows + linux jobs green).
+- v0.41.1 release carries all six assets: Setup .exe + .blockmap, latest.yml, AppImage, .deb, latest-linux.yml. Fixes the v0.41.0 Windows media-light failure.
