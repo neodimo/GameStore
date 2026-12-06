@@ -1052,3 +1052,7 @@
 ## 2026-09-07 — v0.31.0 release verification
 
 - **Verification:** GitHub Actions run 34147909181 completed successfully. The v0.31.0 release contains `GameStore-Setup-0.31.0-x64.exe`, `GameStore-Setup-0.31.0-x64.exe.blockmap`, `latest.yml`, `GameStore-0.31.0-x86_64.AppImage`, `GameStore-0.31.0-amd64.deb`, and `latest-linux.yml`.
+
+## 2026-12-05 — v0.40.0 release verification
+
+- **Verification:** GitHub Actions run 47610792328 completed successfully (windows and linux jobs). The v0.40.0 release contains `GameStore-Setup-0.40.0-x64.exe`, `GameStore-Setup-0.40.0-x64.exe.blockmap`, `latest.yml`, `GameStore-0.40.0-x86_64.AppImage`, `GameStore-0.40.0-amd64.deb`, and `latest-linux.yml`.
